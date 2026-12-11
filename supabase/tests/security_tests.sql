@@ -283,3 +283,49 @@ call t.check('public cannot read M-Pesa code or date of birth', t.run(null, $$se
 call t.check('public cannot read player date of birth', t.run(null, $$select date_of_birth from public.players$$, true), 'permission denied');
 call t.check('approving publishes the roster', t.run(:D, $$select public.review_team((select id from public.teams where name='Reg FC'),'approved')$$), 'OK');
 call t.check('approved roster is public', t.val(null, $$select count(*)::text from public.players where full_name like 'Reg Player%'$$, true), '6');
+
+-- 14. Know Your County
+\echo 'section 14: know your county'
+insert into auth.users(id,email) values ('00000000-0000-0000-0000-00000000ee01','media@x.test');
+insert into public.profiles(id,full_name,email,role,status) values ('00000000-0000-0000-0000-00000000ee01','Mia Media','media@x.test','media_officer','active');
+\set ME '''00000000-0000-0000-0000-00000000ee01''::uuid'
+call t.check('all 47 counties exist', t.val(null, $$select count(*)::text from public.counties$$, true), '47');
+call t.check('Tharaka-Nithi is county 13', t.val(null, $$select code::text from public.counties where slug='tharaka-nithi'$$, true), '13');
+call t.check('scorekeeper cannot add county info', t.run(:SK, $$insert into public.county_profiles(county_code,source) values (13,'IEBC')$$), 'cannot add');
+call t.check('media officer saves a draft profile', t.run(:ME, $$insert into public.county_profiles(county_code,description,constituencies,wards,source,source_year) values (13,'Test',3,15,'IEBC 2022',2022)$$), 'OK');
+call t.check('draft is not public', t.val(null, $$select count(*)::text from public.county_profiles$$, true), '0');
+call t.check('uploader is recorded', t.val(:D, $$select uploaded_by_name from public.county_profiles where county_code=13$$), 'Mia Media');
+call t.check('editor submits for verification', t.run(:ME, $$update public.county_profiles set status='pending' where county_code=13$$), 'OK');
+call t.check('editor cannot verify', t.run(:ME, $$update public.county_profiles set status='verified' where county_code=13$$), 'not allowed');
+call t.check('editor cannot publish directly', t.run(:ME, $$update public.county_profiles set status='published' where county_code=13$$), 'not allowed');
+call t.check('editor cannot insert already published', t.run(:ME, $$insert into public.county_leaders(county_code,full_name,position,source,status) values (13,'A Leader','Governor','Official site','published')$$), 'Only a publisher');
+call t.check('director cannot skip verification', t.run(:D, $$update public.county_profiles set status='published' where county_code=13$$), 'not allowed');
+call t.check('director verifies', t.run(:D, $$update public.county_profiles set status='verified' where county_code=13$$), 'OK');
+call t.check('verified is still not public', t.val(null, $$select count(*)::text from public.county_profiles$$, true), '0');
+call t.check('director publishes', t.run(:D, $$update public.county_profiles set status='published' where county_code=13$$), 'OK');
+call t.check('published profile is public', t.val(null, $$select constituencies::text from public.county_profiles where county_code=13$$, true), '3');
+call t.check('public cannot see who uploaded', t.run(null, $$select uploaded_by_name from public.county_profiles$$, true), 'permission denied');
+call t.check('editing a published record sends it back to draft', t.run(:ME, $$update public.county_profiles set wards=16 where county_code=13$$), 'OK');
+call t.check('...and it leaves the public site', t.val(null, $$select count(*)::text from public.county_profiles$$, true), '0');
+call t.check('status and data cannot change together', t.run(:D, $$update public.county_profiles set wards=17, status='pending' where county_code=13$$), 'separate steps');
+call t.check('election figures must be consistent', t.run(:ME, $$insert into public.election_stats(county_code,election_year,registered_voters,votes_cast,source) values (13,2022,100,150,'IEBC')$$), 'violates check');
+call t.check('every statistic needs a source', t.run(:ME, $$insert into public.election_stats(county_code,election_year,registered_voters,votes_cast) values (13,2022,100,50)$$), 'null value');
+call t.check('editor adds a constituency row', t.run(:ME, $$insert into public.election_stats(county_code,constituency,election_year,registered_voters,votes_cast,valid_votes,rejected_votes,polling_stations,source) values (13,'Maara',2022,1000,800,790,10,20,'IEBC 2022 results')$$), 'OK');
+call t.check('duplicate row refused', t.run(:ME, $$insert into public.election_stats(county_code,constituency,election_year,registered_voters,source) values (13,'Maara',2022,1,'x source')$$), 'duplicate key');
+alter table public.election_stats disable trigger election_stats_workflow;
+update public.election_stats set status='published';
+alter table public.election_stats enable trigger election_stats_workflow;
+call t.check('published election row is public', t.val(null, $$select count(*)::text from public.election_stats$$, true), '1');
+call t.check('public cannot write county data', t.run(null, $$insert into public.county_impact(county_code,category,title,source) values (13,'Partnership','x y z','s s s')$$, true), 'permission denied');
+call t.check('leader photo hidden without permission', t.val(:D, $$with i as (insert into public.county_leaders(county_code,full_name,position,photo_path,source,status) values (13,'Jane Doe','MP','x/1.jpg','Official site','draft') returning id) select (select count(*) from i)::text$$), '1');
+alter table public.county_leaders disable trigger county_leaders_workflow;
+update public.county_leaders set status='published';
+alter table public.county_leaders enable trigger county_leaders_workflow;
+call t.check('public view hides photo without permission', t.val(null, $$select coalesce(photo_path,'none') from public.county_leaders_public$$, true), 'none');
+alter table public.county_leaders disable trigger county_leaders_workflow;
+update public.county_leaders set photo_permission=true;
+alter table public.county_leaders enable trigger county_leaders_workflow;
+call t.check('public view shows photo once permission is recorded', t.val(null, $$select photo_path from public.county_leaders_public$$, true), 'x/1.jpg');
+call t.check('public cannot read leader table directly', t.run(null, $$select photo_path from public.county_leaders$$, true), 'permission denied');
+delete from public.election_stats where false;
+call t.check('editor delete of a published row removes nothing', t.val(:ME, $$with d as (delete from public.election_stats where status='published' returning 1) select count(*)::text from d$$), '0');
