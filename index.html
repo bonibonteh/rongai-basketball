@@ -76,6 +76,9 @@
                 <button onclick="switchPublicTab('culture')" class="public-tab-btn px-4 py-2 rounded text-xs font-heading font-bold uppercase transition flex items-center gap-2 text-gray-400 hover:text-white hover:bg-rbtBorder/50" data-tab="culture">
                     <i data-lucide="shopping-bag" class="w-4 h-4"></i> Culture & Merch
                 </button>
+                <button onclick="switchPublicTab('county')" class="public-tab-btn px-4 py-2 rounded text-xs font-heading font-bold uppercase transition flex items-center gap-2 text-gray-400 hover:text-white hover:bg-rbtBorder/50" data-tab="county">
+                    <i data-lucide="map-pin" class="w-4 h-4"></i> Know Your County
+                </button>
                 <button onclick="switchPublicTab('register')" class="public-tab-btn px-4 py-2 rounded text-xs font-heading font-bold uppercase transition flex items-center gap-2 text-gray-400 hover:text-white hover:bg-rbtBorder/50" data-tab="register">
                     <i data-lucide="user-plus" class="w-4 h-4"></i> Register Team
                 </button>
@@ -273,6 +276,21 @@
                 </div>
 
                 <!-- TAB 6: STREET CULTURE — database-connected official merchandise -->
+                <!-- TAB: KNOW YOUR COUNTY -->
+                <div id="ptab-county" class="public-tab-content hidden space-y-6 max-w-6xl mx-auto">
+                    <div class="bg-rbtCard border border-rbtBorder rounded-2xl p-6 md:p-8">
+                        <p class="text-rbtOrange text-xs font-bold uppercase tracking-widest">Civic information</p>
+                        <h3 class="font-heading font-black text-3xl md:text-4xl uppercase text-white mt-1">Know Your County</h3>
+                        <p class="text-gray-300 mt-2">Understand your county. Explore the numbers. Get informed.</p>
+                        <div class="mt-4 flex flex-col sm:flex-row sm:items-center gap-3">
+                            <label for="kyc-select" class="text-xs font-bold uppercase text-gray-300">Choose a county</label>
+                            <select id="kyc-select" class="bg-black/50 border border-rbtBorder rounded-lg px-3 py-2.5 text-sm text-white sm:min-w-[260px]"><option value="">Loading counties...</option></select>
+                        </div>
+                        <p class="text-[11px] text-gray-500 mt-4">Civic education only. Rongai Basketball League is not a political organisation and does not endorse any party, candidate or leader. Election figures are historical and come from the sources shown beside each number.</p>
+                    </div>
+                    <div id="kyc-body"></div>
+                </div>
+
                 <div id="ptab-culture" class="public-tab-content hidden space-y-6 max-w-7xl mx-auto">
                     <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
                         <div><p class="text-rbtOrange font-heading font-bold text-xs tracking-[.2em] uppercase">Wear the game</p>
@@ -348,6 +366,7 @@
 <script src="js/app.js"></script>
 <script src="js/league-data.js"></script>
 <script src="js/registration.js"></script>
+<script src="js/county.js"></script>
 <script src="js/live.js"></script>
 <script src="js/fun.js"></script>
 </body>
