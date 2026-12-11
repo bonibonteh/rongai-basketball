@@ -18,7 +18,20 @@
       f.onsubmit=e=>{e.preventDefault();const out={};fields.forEach(x=>out[x.name]=x.type==='file'?f.elements[x.name].files[0]||null:f.elements[x.name].value.trim());w.remove();resolve(out)};
     });
   }
-  async function uploadImage(bucket,owner,file,maxBytes){if(!file)return null;if(!['image/jpeg','image/png','image/webp'].includes(file.type))throw new Error('Choose a JPG, PNG or WebP image.');if(file.size>maxBytes)throw new Error('Image exceeds '+Math.round(maxBytes/1048576)+' MB.');const ext={ 'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[file.type];const path=owner+'/'+Date.now()+'.'+ext;const {error}=await sb.storage.from(bucket).upload(path,file,{contentType:file.type,upsert:true});if(error)throw error;return path;}
+  // Shrinks large phone photos (max 1600px, JPEG) so they fit the storage limit, then uploads. Returns the stored path.
+  async function shrink(file,maxBytes){
+    if(file.size<=maxBytes*0.8&&file.size<1500000)return file;
+    const url=URL.createObjectURL(file);
+    try{const img=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error('This file is not a readable image.'));i.src=url;});
+      const r=Math.min(1,1600/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*r);c.height=Math.round(img.height*r);
+      const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);
+      const b=await new Promise(ok=>c.toBlob(ok,'image/jpeg',0.85));if(!b)throw new Error('Could not process this image.');return b.size<file.size?b:file;
+    }finally{URL.revokeObjectURL(url);}
+  }
+  async function uploadImage(bucket,owner,file,maxBytes){if(!file)return null;if(!['image/jpeg','image/png','image/webp'].includes(file.type))throw new Error('Choose a JPG, PNG or WebP image.');
+    const f=await shrink(file,maxBytes);if(f.size>maxBytes)throw new Error('Image is still larger than '+Math.round(maxBytes/1048576)+' MB. Choose a smaller photo.');
+    const type=f.type||'image/jpeg';const ext={ 'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[type];const path=owner+'/'+Date.now()+'.'+ext;
+    const {error}=await sb.storage.from(bucket).upload(path,f,{contentType:type,upsert:true});if(error)throw new Error('Image upload failed: '+error.message);return path;}
   async function merchRender(main){
     if(!can('merch.manage')) return main.innerHTML=empty('You do not have permission to manage merchandise.');
     const rows=await q(sb.from('merch_products').select('*').order('display_order').order('created_at',{ascending:false}));
@@ -33,10 +46,14 @@
       {name:'display_order',label:'Display order',type:'number',value:'0'}
     ],{...p,sizes:(p.sizes||[]).join(', '),colours:(p.colours||[]).join(', ')});
       if(!v)return;
-      const imagePath=v.image_url&&/^https:\/\//.test(v.image_url)?[v.image_url]:[];
+      const oldPaths=Array.isArray(p.image_paths)?p.image_paths:[];
+      const uploaded=await uploadImage('merch-images',id||(crypto.randomUUID?crypto.randomUUID():String(Date.now())),v.image_file,3145728); // throws a clear error, nothing is saved
+      const imagePath=uploaded?[uploaded]:oldPaths;
       const patch={name:v.name,description:v.description,category:v.category||'General',price_kes:Number(v.price_kes||0),sizes:split(v.sizes),colours:split(v.colours),stock:Math.max(0,Number(v.stock||0)),availability:v.availability||'available',image_paths:imagePath,is_featured:p.is_featured||false,status:v.status||'draft',display_order:Number(v.display_order||0)};
       const res=id?await sb.from('merch_products').update(patch).eq('id',id):await sb.from('merch_products').insert(patch);
-      if(res.error)throw res.error;toast('Merchandise saved.');merchRender(main);
+      if(res.error)throw res.error;
+      if(uploaded){const stale=oldPaths.filter(x=>x&&!/^https?:/.test(x));if(stale.length)sb.storage.from('merch-images').remove(stale).catch(()=>{});}
+      toast(uploaded?'Merchandise saved with its image.':'Merchandise saved.');merchRender(main);
     };
     $('#mc-add',main).onclick=guard(()=>save(null));
     $$('[data-me]',main).forEach(b=>b.onclick=guard(()=>save(b.dataset.me)));
