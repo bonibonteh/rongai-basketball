@@ -321,11 +321,11 @@ call t.check('leader photo hidden without permission', t.val(:D, $$with i as (in
 alter table public.county_leaders disable trigger county_leaders_workflow;
 update public.county_leaders set status='published';
 alter table public.county_leaders enable trigger county_leaders_workflow;
-call t.check('public view hides photo without permission', t.val(null, $$select coalesce(photo_path,'none') from public.county_leaders_public$$, true), 'none');
+call t.check('public photo hidden without permission', t.val(null, $$select coalesce(public_photo_path,'none') from public.county_leaders$$, true), 'none');
 alter table public.county_leaders disable trigger county_leaders_workflow;
 update public.county_leaders set photo_permission=true;
 alter table public.county_leaders enable trigger county_leaders_workflow;
-call t.check('public view shows photo once permission is recorded', t.val(null, $$select photo_path from public.county_leaders_public$$, true), 'x/1.jpg');
+call t.check('public photo shown once permission is recorded', t.val(null, $$select public_photo_path from public.county_leaders$$, true), 'x/1.jpg');
 call t.check('public cannot read leader table directly', t.run(null, $$select photo_path from public.county_leaders$$, true), 'permission denied');
 delete from public.election_stats where false;
 call t.check('editor delete of a published row removes nothing', t.val(:ME, $$with d as (delete from public.election_stats where status='published' returning 1) select count(*)::text from d$$), '0');
