@@ -362,7 +362,7 @@
       { id: 'teams', label: 'Teams', icon: 'users', show: can('teams.review'), badge: 'teams' },
       { id: 'merch', label: 'Street Culture Merch', icon: 'shopping-bag', show: can('merch.manage') },
       { id: 'ballers', label: 'Rongai Ballers', icon: 'contact-round', show: can('roster.manage') || can('teams.review') },
-      { id: 'county', label: 'Know Your County', icon: 'map-pin', show: can('content.manage') || can('content.publish') },
+      { id: 'county', label: 'Know Your County', icon: 'map-pin', show: true },
       { id: 'reports', label: 'Reports', icon: 'clipboard-list', show: can('reports.submit') || can('reports.review') },
       { id: 'announcements', label: 'Announcements', icon: 'megaphone', show: can('content.manage') || can('content.publish'), badge: 'announcements' },
       { id: 'tasks', label: 'Tasks', icon: 'list-checks', show: true, badge: 'tasks' },

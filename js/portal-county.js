@@ -66,18 +66,17 @@
   ];
   const meta = (r) => '<p class="text-[11px] text-gray-500 mt-1">Source: ' + esc(r.source) + (r.source_year ? ' (' + r.source_year + ')' : '') + ' &middot; Coverage: ' + esc(r.coverage) + ' &middot; Uploaded ' + esc(String(r.created_at || '').slice(0, 10)) + ' by ' + esc(r.uploaded_by_name || 'unknown') + (r.verified_at ? ' &middot; Verified ' + esc(String(r.verified_at).slice(0, 10)) : '') + '</p>';
   function actions(table, r, editAttr) {
-    const nx = NEXT[r.status], pub = can('content.publish'), out = [];
-    out.push(btn('Edit', editAttr));
-    if (nx && (r.status === 'draft' || pub)) out.push(btn(nx[1], 'data-st="' + table + '|' + (r.id || r.county_code) + '|' + nx[0] + '"', 'primary'));
+    const nx = NEXT[r.status], pub = can('content.publish'), mgr = can('content.manage'), out = [];
+    if (mgr) out.push(btn('Edit', editAttr));
+    if (nx && ((r.status === 'draft' && mgr) || r.status === 'pending' || pub)) out.push(btn(nx[1], 'data-st="' + table + '|' + (r.id || r.county_code) + '|' + nx[0] + '"', 'primary'));
     if (r.status !== 'draft' && (pub || r.status === 'pending')) out.push(btn('Back to draft', 'data-st="' + table + '|' + (r.id || r.county_code) + '|draft"'));
-    if (table !== 'county_profiles' && (r.status === 'draft' || pub)) out.push(btn('Delete', 'data-del="' + table + '|' + r.id + '"'));
+    if (mgr && table !== 'county_profiles' && (r.status === 'draft' || pub)) out.push(btn('Delete', 'data-del="' + table + '|' + r.id + '"'));
     return '<div class="flex flex-wrap gap-2 mt-2">' + out.join('') + '</div>';
   }
   const pk = (table) => (table === 'county_profiles' ? 'county_code' : 'id');
 
   // ---------- views ----------
   async function render(main) {
-    if (!can('content.manage') && !can('content.publish')) return (main.innerHTML = empty('You do not have permission to manage Know Your County.'));
     if (!S.counties.length) S.counties = await q(sb.from('counties').select('*').order('code'));
     const tabs = [['dash', 'Dashboard'], ['county', 'Counties'], ['elect', 'Election statistics'], ['leaders', 'Meet our leaders'], ['parties', 'Political parties'], ['impact', 'Community impact']];
     main.innerHTML = '<div class="max-w-6xl mx-auto space-y-4"><div class="flex flex-wrap gap-2">' + tabs.map((t) => '<button data-kt="' + t[0] + '" class="px-3 py-2 rounded-lg text-xs font-bold uppercase ' + (S.tab === t[0] ? 'bg-rbtOrange text-black' : 'bg-black/30 border border-rbtBorder text-gray-300') + '">' + t[1] + '</button>').join('') + '</div>'

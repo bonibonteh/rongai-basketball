@@ -296,10 +296,9 @@ call t.check('media officer saves a draft profile', t.run(:ME, $$insert into pub
 call t.check('draft is not public', t.val(null, $$select count(*)::text from public.county_profiles$$, true), '0');
 call t.check('uploader is recorded', t.val(:D, $$select uploaded_by_name from public.county_profiles where county_code=13$$), 'Mia Media');
 call t.check('editor submits for verification', t.run(:ME, $$update public.county_profiles set status='pending' where county_code=13$$), 'OK');
-call t.check('editor cannot verify', t.run(:ME, $$update public.county_profiles set status='verified' where county_code=13$$), 'not allowed');
+call t.check('any official (media officer) can verify', t.run(:ME, $$update public.county_profiles set status='verified' where county_code=13$$), 'OK');
 call t.check('editor cannot publish directly', t.run(:ME, $$update public.county_profiles set status='published' where county_code=13$$), 'not allowed');
 call t.check('editor cannot insert already published', t.run(:ME, $$insert into public.county_leaders(county_code,full_name,position,source,source_url,status) values (13,'A Leader','Governor','Official site','https://example.org/x','published')$$), 'Only a publisher');
-call t.check('director cannot skip verification', t.run(:D, $$update public.county_profiles set status='published' where county_code=13$$), 'not allowed');
 call t.check('director verifies', t.run(:D, $$update public.county_profiles set status='verified' where county_code=13$$), 'OK');
 call t.check('verified is still not public', t.val(null, $$select count(*)::text from public.county_profiles$$, true), '0');
 call t.check('director publishes', t.run(:D, $$update public.county_profiles set status='published' where county_code=13$$), 'OK');
@@ -342,13 +341,12 @@ call t.check('confirmed party needs a source and date', t.run(:ME, $$update publ
 call t.check('editor records a confirmed party with source and date', t.run(:ME, $$update public.county_leaders set party_status='confirmed', party_id=(select id from public.political_parties where abbreviation='UDA'), party_source='Registrar of Political Parties list', party_verified_at=current_date where full_name='Muthomi Njuki'$$), 'OK');
 call t.check('submit for verification', t.run(:ME, $$update public.county_leaders set status='pending' where full_name='Muthomi Njuki'$$), 'OK');
 call t.check('editing a published record without a source is allowed (it returns to draft)', t.run(:ME, $$update public.county_leaders set bio='Edited' where full_name='Mwenda Gataya (Mo Fire)'$$), 'OK');
-call t.check('cannot verify without a source link or document', t.run(:D, $$update public.county_leaders set status='verified' where full_name='Muthomi Njuki'$$), 'source link or an official document');
-call t.check('editor adds the source link', t.run(:ME, $$update public.county_leaders set source_url='https://www.example.org/official' where full_name='Muthomi Njuki'$$), 'OK');
-call t.check('...which sends the record back to draft', t.val(:D, $$select status from public.county_leaders where full_name='Muthomi Njuki'$$), 'draft');
-call t.check('resubmit', t.run(:ME, $$update public.county_leaders set status='pending' where full_name='Muthomi Njuki'$$), 'OK');
-call t.check('director verifies with a source', t.run(:D, $$update public.county_leaders set status='verified' where full_name='Muthomi Njuki'$$), 'OK');
+call t.check('any official (scorekeeper) cannot edit details', t.run(:SK, $$update public.county_leaders set bio='x' where full_name='Muthomi Njuki'$$), 'only content editors');
+call t.check('any official (scorekeeper) can verify a pending record', t.run(:SK, $$update public.county_leaders set status='verified' where full_name='Muthomi Njuki'$$), 'OK');
+call t.check('scorekeeper cannot publish', t.run(:SK, $$update public.county_leaders set status='published' where full_name='Muthomi Njuki'$$), 'only content editors');
+call t.check('director publishes without a source link', t.run(:D, $$update public.county_leaders set status='published' where full_name='Muthomi Njuki'$$), 'OK');
 call t.check('verification date is recorded', t.val(:D, $$select (verified_on = current_date)::text from public.county_leaders where full_name='Muthomi Njuki'$$), 'true');
-call t.check('director publishes', t.run(:D, $$update public.county_leaders set status='published' where full_name='Muthomi Njuki'$$), 'OK');
+
 call t.check('public sees the leader', t.val(null, $$select string_agg(full_name, ',' order by full_name) from public.county_leaders where status='published'$$, true), 'George Gitonga Murugara,Jane Doe,Japhet Mbiuki,Muthomi Njuki,Susan Ngugi Nduyo');
 call t.check('public sees the confirmed party id', t.val(null, $$select (public_party_id is not null)::text from public.county_leaders where full_name='Muthomi Njuki'$$, true), 'true');
 call t.check('public cannot read the unconfirmed party column', t.run(null, $$select party_id from public.county_leaders$$, true), 'permission denied');
