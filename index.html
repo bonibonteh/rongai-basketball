@@ -15,6 +15,7 @@
 <link rel="stylesheet" href="css/styles.css">
 <link rel="stylesheet" href="css/fun.css">
 <link rel="stylesheet" href="css/league.css">
+<link rel="stylesheet" href="css/nav.css">
 </head>
 <body>
 <div id="app" class="h-full w-full flex flex-col justify-between select-none urban-grid">
@@ -57,31 +58,42 @@
             </div>
 
             <!-- PUBLIC TAB NAVIGATION -->
-            <nav class="bg-rbtCard/90 border-b border-rbtBorder gut py-2 flex items-center space-x-2 shrink-0 overflow-x-auto">
-                <button onclick="switchPublicTab('overview')" class="public-tab-btn px-4 py-2 rounded text-xs font-heading font-bold uppercase transition flex items-center gap-2 bg-rbtOrange text-black shadow" data-tab="overview">
-                    <i data-lucide="layout-dashboard" class="w-4 h-4"></i> Overview
-                </button>
-                <button onclick="switchPublicTab('matches')" class="public-tab-btn px-4 py-2 rounded text-xs font-heading font-bold uppercase transition flex items-center gap-2 text-gray-400 hover:text-white hover:bg-rbtBorder/50" data-tab="matches">
-                    <i data-lucide="activity" class="w-4 h-4"></i> Match Center
-                </button>
-                <button onclick="switchPublicTab('brackets')" class="public-tab-btn px-4 py-2 rounded text-xs font-heading font-bold uppercase transition flex items-center gap-2 text-gray-400 hover:text-white hover:bg-rbtBorder/50" data-tab="brackets">
-                    <i data-lucide="git-merge" class="w-4 h-4"></i> Brackets & Standings
-                </button>
-                <button onclick="switchPublicTab('ballers')" class="public-tab-btn px-4 py-2 rounded text-xs font-heading font-bold uppercase transition flex items-center gap-2 text-gray-400 hover:text-white hover:bg-rbtBorder/50" data-tab="ballers">
-                    <i data-lucide="users" class="w-4 h-4"></i> Rongai Ballers
-                </button>
-                <button onclick="switchPublicTab('fanzone')" class="public-tab-btn px-4 py-2 rounded text-xs font-heading font-bold uppercase transition flex items-center gap-2 text-gray-400 hover:text-white hover:bg-rbtBorder/50" data-tab="fanzone">
-                    <i data-lucide="zap" class="w-4 h-4"></i> Fan Zone
-                </button>
-                <button onclick="switchPublicTab('culture')" class="public-tab-btn px-4 py-2 rounded text-xs font-heading font-bold uppercase transition flex items-center gap-2 text-gray-400 hover:text-white hover:bg-rbtBorder/50" data-tab="culture">
-                    <i data-lucide="shopping-bag" class="w-4 h-4"></i> Culture & Merch
-                </button>
-                <button onclick="switchPublicTab('county')" class="public-tab-btn px-4 py-2 rounded text-xs font-heading font-bold uppercase transition flex items-center gap-2 text-gray-400 hover:text-white hover:bg-rbtBorder/50" data-tab="county">
-                    <i data-lucide="map-pin" class="w-4 h-4"></i> Know Your County
-                </button>
-                <button onclick="switchPublicTab('register')" class="public-tab-btn px-4 py-2 rounded text-xs font-heading font-bold uppercase transition flex items-center gap-2 text-gray-400 hover:text-white hover:bg-rbtBorder/50" data-tab="register">
-                    <i data-lucide="user-plus" class="w-4 h-4"></i> Register Team
-                </button>
+            <nav class="rbn bg-rbtCard/90 border-b border-rbtBorder gut shrink-0" aria-label="Main navigation">
+                <div class="rbn-bar">
+                    <button type="button" class="rbn-burger" aria-expanded="false" aria-controls="rbn-menu" aria-label="Open menu"><i data-lucide="menu" class="w-5 h-5 rbn-ic-open"></i><i data-lucide="x" class="w-5 h-5 rbn-ic-close"></i><span>Menu</span></button>
+                    <ul id="rbn-menu" class="rbn-list">
+                <li><button type="button" class="rbn-link public-tab-btn is-active" data-tab="overview" aria-current="page" onclick="switchPublicTab('overview')"><i data-lucide="layout-grid" class="w-4 h-4"></i><span>Overview</span></button></li>
+                <li class="rbn-group">
+                    <button type="button" class="rbn-link rbn-trigger" aria-haspopup="true" aria-expanded="false"><i data-lucide="activity" class="w-4 h-4"></i><span>Matches</span><i data-lucide="chevron-down" class="rbn-chev w-3.5 h-3.5"></i></button>
+                    <ul class="rbn-drop" role="menu" aria-label="Matches">
+                        <li role="none"><button type="button" role="menuitem" class="rbn-item public-tab-btn" data-tab="matches" onclick="switchPublicTab('matches')"><i data-lucide="activity" class="w-4 h-4"></i><span>Match Center</span></button></li>
+                        <li role="none"><button type="button" role="menuitem" class="rbn-item public-tab-btn" data-tab="results" onclick="switchPublicTab('results')"><i data-lucide="list-checks" class="w-4 h-4"></i><span>Results</span></button></li>
+                    </ul>
+                </li>
+                <li class="rbn-group">
+                    <button type="button" class="rbn-link rbn-trigger" aria-haspopup="true" aria-expanded="false"><i data-lucide="trophy" class="w-4 h-4"></i><span>Competition</span><i data-lucide="chevron-down" class="rbn-chev w-3.5 h-3.5"></i></button>
+                    <ul class="rbn-drop" role="menu" aria-label="Competition">
+                        <li role="none"><button type="button" role="menuitem" class="rbn-item public-tab-btn" data-tab="teams" onclick="switchPublicTab('teams')"><i data-lucide="shield" class="w-4 h-4"></i><span>Teams</span></button></li>
+                        <li role="none"><button type="button" role="menuitem" class="rbn-item public-tab-btn" data-tab="brackets" onclick="switchPublicTab('brackets')"><i data-lucide="git-merge" class="w-4 h-4"></i><span>Brackets &amp; Standings</span></button></li>
+                    </ul>
+                </li>
+                <li class="rbn-group">
+                    <button type="button" class="rbn-link rbn-trigger" aria-haspopup="true" aria-expanded="false"><i data-lucide="users" class="w-4 h-4"></i><span>Community</span><i data-lucide="chevron-down" class="rbn-chev w-3.5 h-3.5"></i></button>
+                    <ul class="rbn-drop" role="menu" aria-label="Community">
+                        <li role="none"><button type="button" role="menuitem" class="rbn-item public-tab-btn" data-tab="ballers" onclick="switchPublicTab('ballers')"><i data-lucide="users" class="w-4 h-4"></i><span>Rongai Ballers</span></button></li>
+                        <li role="none"><button type="button" role="menuitem" class="rbn-item public-tab-btn" data-tab="fanzone" onclick="switchPublicTab('fanzone')"><i data-lucide="zap" class="w-4 h-4"></i><span>Fan Zone</span></button></li>
+                        <li role="none"><button type="button" role="menuitem" class="rbn-item public-tab-btn" data-tab="culture" onclick="switchPublicTab('culture')"><i data-lucide="shopping-bag" class="w-4 h-4"></i><span>Culture &amp; Merch</span></button></li>
+                    </ul>
+                </li>
+                <li class="rbn-group">
+                    <button type="button" class="rbn-link rbn-trigger" aria-haspopup="true" aria-expanded="false"><i data-lucide="map-pin" class="w-4 h-4"></i><span>Counties</span><i data-lucide="chevron-down" class="rbn-chev w-3.5 h-3.5"></i></button>
+                    <ul class="rbn-drop" role="menu" aria-label="Counties">
+                        <li role="none"><button type="button" role="menuitem" class="rbn-item public-tab-btn" data-tab="county" onclick="switchPublicTab('county')"><i data-lucide="map-pin" class="w-4 h-4"></i><span>Know Your County</span></button></li>
+                    </ul>
+                </li>
+                    </ul>
+                    <button type="button" class="rbn-cta public-tab-btn" data-tab="register" onclick="switchPublicTab('register')"><i data-lucide="user-plus" class="w-4 h-4"></i><span>Register Team</span></button>
+                </div>
             </nav>
 
             <!-- PUBLIC TAB CONTENT CONTAINER -->
@@ -364,6 +376,7 @@
 <script src="js/config.js"></script>
 <script src="js/rbt-client.js"></script>
 <script src="js/app.js"></script>
+<script src="js/nav.js"></script>
 <script src="js/league-data.js"></script>
 <script src="js/registration.js"></script>
 <script src="js/county.js"></script>

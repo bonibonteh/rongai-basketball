@@ -48,8 +48,6 @@
     if (!nav || !host || $('ptab-teams')) return;
     const mk = (tab, icon, label) => { const b = document.createElement('button'); b.setAttribute('data-tab', tab); b.setAttribute('onclick', "switchPublicTab('" + tab + "')"); b.className = 'public-tab-btn px-4 py-2 rounded text-xs font-heading font-bold uppercase transition flex items-center gap-2 text-gray-400 hover:text-white hover:bg-rbtBorder/50'; b.innerHTML = '<i data-lucide="' + icon + '" class="w-4 h-4"></i> ' + label; return b; };
     const brackets = nav.querySelector('[data-tab="brackets"]');
-    nav.insertBefore(mk('teams', 'shield', 'Teams'), brackets);
-    nav.insertBefore(mk('results', 'list-checks', 'Results'), brackets);
     const teams = document.createElement('div'); teams.id = 'ptab-teams'; teams.className = 'public-tab-content hidden space-y-6 max-w-7xl mx-auto';
     teams.innerHTML = '<div class="flex flex-col md:flex-row md:items-end justify-between gap-4"><div><p class="text-rbtOrange font-heading font-bold text-xs tracking-[.2em] uppercase">The squads</p><h3 class="font-heading font-bold text-2xl uppercase text-white">Teams</h3><p class="text-gray-400 text-sm">Tap a team for its profile, record and games.</p></div><div class="flex flex-wrap items-center gap-2"><input id="fx-team-q" type="search" placeholder="Find a team" class="bg-black/50 border border-rbtBorder rounded px-3 py-2 text-xs text-white w-40"><div id="fx-pools" class="flex gap-2"></div></div></div><div id="fx-teams" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4"><p class="text-sm text-gray-400 col-span-full">Loading teams…</p></div>';
     const results = document.createElement('div'); results.id = 'ptab-results'; results.className = 'public-tab-content hidden space-y-6 max-w-7xl mx-auto';

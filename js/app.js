@@ -3,14 +3,15 @@ lucide.createIcons();
 
 function switchPublicTab(tabId) {
     document.querySelectorAll('.public-tab-content').forEach(el => el.classList.add('hidden'));
-    document.getElementById(`ptab-${tabId}`).classList.remove('hidden');
-    document.querySelectorAll('.public-tab-btn').forEach(btn => {
-        if (btn.getAttribute('data-tab') === tabId) {
-            btn.className = 'public-tab-btn px-4 py-2 rounded text-xs font-heading font-bold uppercase transition flex items-center gap-2 bg-rbtOrange text-black shadow';
-        } else {
-            btn.className = 'public-tab-btn px-4 py-2 rounded text-xs font-heading font-bold uppercase transition flex items-center gap-2 text-gray-400 hover:text-white hover:bg-rbtBorder/50';
-        }
+    const pane = document.getElementById(`ptab-${tabId}`); if (pane) pane.classList.remove('hidden');
+    // mark the active link, and the dropdown group that contains it
+    document.querySelectorAll('.rbn [data-tab]').forEach(btn => {
+        const on = btn.getAttribute('data-tab') === tabId;
+        btn.classList.toggle('is-active', on);
+        if (on) btn.setAttribute('aria-current', 'page'); else btn.removeAttribute('aria-current');
     });
+    document.querySelectorAll('.rbn-group').forEach(g => g.classList.toggle('has-active', !!g.querySelector('.is-active')));
+    if (window.closeNav) window.closeNav();
     lucide.createIcons();
 }
 
