@@ -6,6 +6,10 @@
   const num = (v) => (v == null ? null : Number(v).toLocaleString('en-KE'));
   const media = (p) => (p ? CFG_URL() + '/storage/v1/object/public/county-media/' + String(p).split('/').map(encodeURIComponent).join('/') : '');
   const CFG_URL = () => (window.RBT_CONFIG && window.RBT_CONFIG.SUPABASE_URL) || '';
+  const PROFILE_COLS = 'county_code,description,photo_path,population,population_year,constituencies,wards,polling_stations,registered_voters,other_info,source,source_year,coverage';
+  const STATS_COLS = 'id,county_code,constituency,ward,election_year,election_type,registered_voters,votes_cast,valid_votes,rejected_votes,polling_stations,document_path,notes,source,source_url,coverage';
+  const IMPACT_COLS = 'id,county_code,category,title,description,project_date,photo_path,document_path,link_url,source,source_year,coverage';
+  const DEFAULT_COUNTY = 13;   // Tharaka-Nithi opens first
   let counties = [], seq = 0;
   const empty = (t) => '<div class="bg-rbtCard border border-dashed border-rbtBorder rounded-xl p-5 text-sm text-gray-400">' + esc(t) + '</div>';
   const head = (t, sub) => '<div class="mt-8 mb-3"><h4 class="font-heading font-black text-xl uppercase text-white">' + t + '</h4>' + (sub ? '<p class="text-xs text-gray-400">' + sub + '</p>' : '') + '</div>';
@@ -90,10 +94,12 @@
     body.innerHTML = '<div class="rbl-skel" style="height:200px"></div>';
     try {
       const f = 'county_code=eq.' + code;
-      const [p, e, l, i] = await Promise.all([R.rest('county_profiles?' + f + '&select=*'), R.rest('election_stats?' + f + '&select=*&order=election_year.desc'), R.rest('county_leaders?' + f + '&select=id,county_code,constituency,ward,full_name,position,office_level,leader_type,term_status,election_year,public_photo_path,party_status,party_verified_at,previous_parties,bio,responsibilities,public_statements,youth_contributions,initiatives,website_url,social_url,source,source_url,party_source_url,source_year,verified_on,updated_at,party:political_parties!county_leaders_public_party_id_fkey(name,abbreviation,logo_path)&order=full_name'), R.rest('county_impact?' + f + '&select=*&order=project_date.desc.nullslast')]);
+      const get = (path) => R.rest(path).catch(() => null);
+      const [p, e, l, i] = await Promise.all([get('county_profiles?' + f + '&select=' + PROFILE_COLS), get('election_stats?' + f + '&select=' + STATS_COLS + '&order=election_year.desc'), R.rest('county_leaders?' + f + '&select=id,county_code,constituency,ward,full_name,position,office_level,leader_type,term_status,election_year,public_photo_path,party_status,party_verified_at,previous_parties,bio,responsibilities,public_statements,youth_contributions,initiatives,website_url,social_url,source,source_url,party_source_url,source_year,verified_on,updated_at,party:political_parties!county_leaders_public_party_id_fkey(name,abbreviation,logo_path)&order=full_name').catch(() => null), get('county_impact?' + f + '&select=' + IMPACT_COLS + '&order=project_date.desc.nullslast')]);
       if (my !== seq) return;
+      if (!p && !e && !l && !i) throw new Error('offline');
       const c = counties.find((x) => x.code === +code);
-      body.innerHTML = '<h3 class="font-heading font-black text-2xl uppercase text-rbtOrange">' + esc(c ? c.name : '') + ' County</h3>' + people(p[0]) + history(e) + constituencies(e) + leaders(l) + impact(i);
+      body.innerHTML = '<h3 class="font-heading font-black text-2xl uppercase text-rbtOrange">' + esc(c ? c.name : '') + ' County</h3>' + (l ? leaders(l) : head('Meet our leaders') + empty('Leaders could not be loaded. Please refresh.')) + people((p || [])[0]) + history(e || []) + constituencies(e || []) + impact(i || []);
     } catch (err) { if (my === seq) body.innerHTML = empty('Could not load this county right now. Please try again.'); }
   }
   async function init() {
@@ -101,7 +107,9 @@
     try { counties = await R.rest('counties?select=code,name&order=name'); } catch (e) { sel.innerHTML = '<option value="">Could not load counties</option>'; return; }
     sel.innerHTML = '<option value="">Select a county...</option>' + counties.map((c) => '<option value="' + c.code + '">' + esc(c.name) + '</option>').join('');
     sel.onchange = () => { show(sel.value); try { history.replaceState(null, '', sel.value ? '#county-' + sel.value : '#county'); } catch (x) { } };
-    const m = /^#county-(\d+)/.exec(location.hash); if (m) { sel.value = m[1]; show(m[1]); if (window.switchPublicTab) switchPublicTab('county'); }
+    const m = /^#county-(\d+)/.exec(location.hash);
+    if (m) { sel.value = m[1]; show(m[1]); if (window.switchPublicTab) switchPublicTab('county'); }
+    else { sel.value = String(DEFAULT_COUNTY); show(DEFAULT_COUNTY); }   // leaders are on screen as soon as the tab opens
   }
   document.addEventListener('DOMContentLoaded', init);
 })();
