@@ -54,6 +54,7 @@
     const pa = r.party;
     if (r.party_status === 'independent') return '<span class="text-[11px] font-bold text-gray-200">Independent</span>';
     if (r.party_status === 'confirmed' && pa) return '<span class="inline-flex items-center gap-1.5 text-[11px] font-bold text-white bg-black/40 border border-rbtBorder rounded-full pl-1 pr-2 py-0.5">' + (pa.logo_path ? '<img src="' + esc(media(pa.logo_path)) + '" alt="" class="w-5 h-5 object-contain rounded-full bg-white/10">' : '') + esc(pa.abbreviation) + '</span><span class="text-[10px] text-gray-500 ml-1">' + esc(pa.name) + (r.party_verified_at ? ' &middot; confirmed ' + esc(r.party_verified_at) : '') + '</span>';
+    if (r.party_status === 'reported' && pa) return '<span class="inline-flex items-center gap-1.5 text-[11px] font-bold text-white bg-black/40 border border-rbtBorder rounded-full pl-1 pr-2 py-0.5">' + (pa.logo_path ? '<img src="' + esc(media(pa.logo_path)) + '" alt="" class="w-5 h-5 object-contain rounded-full bg-white/10">' : '') + esc(pa.abbreviation) + '</span><span class="text-[10px] text-amber-300 ml-1">' + esc(pa.name) + ' &middot; reported, official confirmation pending</span>';
     return '<span class="text-[11px] text-amber-300">Party affiliation awaiting official confirmation</span>';
   }
   function leaderCard(r, asp) {
