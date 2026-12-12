@@ -298,7 +298,7 @@ call t.check('uploader is recorded', t.val(:D, $$select uploaded_by_name from pu
 call t.check('editor submits for verification', t.run(:ME, $$update public.county_profiles set status='pending' where county_code=13$$), 'OK');
 call t.check('editor cannot verify', t.run(:ME, $$update public.county_profiles set status='verified' where county_code=13$$), 'not allowed');
 call t.check('editor cannot publish directly', t.run(:ME, $$update public.county_profiles set status='published' where county_code=13$$), 'not allowed');
-call t.check('editor cannot insert already published', t.run(:ME, $$insert into public.county_leaders(county_code,full_name,position,source,status) values (13,'A Leader','Governor','Official site','published')$$), 'Only a publisher');
+call t.check('editor cannot insert already published', t.run(:ME, $$insert into public.county_leaders(county_code,full_name,position,source,source_url,status) values (13,'A Leader','Governor','Official site','https://example.org/x','published')$$), 'Only a publisher');
 call t.check('director cannot skip verification', t.run(:D, $$update public.county_profiles set status='published' where county_code=13$$), 'not allowed');
 call t.check('director verifies', t.run(:D, $$update public.county_profiles set status='verified' where county_code=13$$), 'OK');
 call t.check('verified is still not public', t.val(null, $$select count(*)::text from public.county_profiles$$, true), '0');
@@ -319,13 +319,42 @@ call t.check('published election row is public', t.val(null, $$select count(*)::
 call t.check('public cannot write county data', t.run(null, $$insert into public.county_impact(county_code,category,title,source) values (13,'Partnership','x y z','s s s')$$, true), 'permission denied');
 call t.check('leader photo hidden without permission', t.val(:D, $$with i as (insert into public.county_leaders(county_code,full_name,position,photo_path,source,status) values (13,'Jane Doe','MP','x/1.jpg','Official site','draft') returning id) select (select count(*) from i)::text$$), '1');
 alter table public.county_leaders disable trigger county_leaders_workflow;
-update public.county_leaders set status='published';
+update public.county_leaders set status='published', source_url='https://example.org/jane' where full_name='Jane Doe';
 alter table public.county_leaders enable trigger county_leaders_workflow;
-call t.check('public photo hidden without permission', t.val(null, $$select coalesce(public_photo_path,'none') from public.county_leaders$$, true), 'none');
+call t.check('public photo hidden without permission', t.val(null, $$select coalesce(public_photo_path,'none') from public.county_leaders where full_name='Jane Doe'$$, true), 'none');
 alter table public.county_leaders disable trigger county_leaders_workflow;
-update public.county_leaders set photo_permission=true;
+update public.county_leaders set photo_permission=true where full_name='Jane Doe';
 alter table public.county_leaders enable trigger county_leaders_workflow;
-call t.check('public photo shown once permission is recorded', t.val(null, $$select public_photo_path from public.county_leaders$$, true), 'x/1.jpg');
+call t.check('public photo shown once permission is recorded', t.val(null, $$select public_photo_path from public.county_leaders where full_name='Jane Doe'$$, true), 'x/1.jpg');
 call t.check('public cannot read leader table directly', t.run(null, $$select photo_path from public.county_leaders$$, true), 'permission denied');
 delete from public.election_stats where false;
 call t.check('editor delete of a published row removes nothing', t.val(:ME, $$with d as (delete from public.election_stats where status='published' returning 1) select count(*)::text from d$$), '0');
+
+-- 15. Leadership directory and parties
+\echo 'section 15: leaders and parties'
+call t.check('Tharaka-Nithi office holders were preloaded', t.val(:D, $$select count(*)::text from public.county_leaders where uploaded_by_name = 'System: initial data' and leader_type='office_holder'$$), '5');
+call t.check('Jonah Nkari is an aspirant with no party assigned', t.val(:D, $$select leader_type||'|'||party_status||'|'||coalesce(party_id::text,'none')||'|'||status from public.county_leaders where full_name='Hon. Jonah Nkari'$$), 'aspirant|pending|none|draft');
+call t.check('preloaded rows are not public', t.val(null, $$select count(*)::text from public.county_leaders where uploaded_by_name is not null$$, true), 'permission denied');
+call t.check('preloaded rows are not public (count)', t.val(null, $$select count(*)::text from public.county_leaders where full_name like 'Hon. Jonah%'$$, true), '0');
+call t.check('seeded parties exist as drafts', t.val(:D, $$select string_agg(abbreviation||':'||status, ',' order by abbreviation) from public.political_parties$$), 'TSP:draft,UDA:draft');
+call t.check('aspirant needs a target election year', t.run(:ME, $$insert into public.county_leaders(county_code,full_name,position,leader_type,source) values (13,'Some Aspirant','Senator','aspirant','Poster')$$), 'violates check');
+call t.check('confirmed party needs a source and date', t.run(:ME, $$update public.county_leaders set party_status='confirmed', party_id=(select id from public.political_parties where abbreviation='UDA') where full_name='Muthomi Njuki'$$), 'violates check');
+call t.check('editor records a confirmed party with source and date', t.run(:ME, $$update public.county_leaders set party_status='confirmed', party_id=(select id from public.political_parties where abbreviation='UDA'), party_source='Registrar of Political Parties list', party_verified_at=current_date where full_name='Muthomi Njuki'$$), 'OK');
+call t.check('submit for verification', t.run(:ME, $$update public.county_leaders set status='pending' where full_name='Muthomi Njuki'$$), 'OK');
+call t.check('cannot verify without a source link or document', t.run(:D, $$update public.county_leaders set status='verified' where full_name='Muthomi Njuki'$$), 'source link or an official document');
+call t.check('editor adds the source link', t.run(:ME, $$update public.county_leaders set source_url='https://www.example.org/official' where full_name='Muthomi Njuki'$$), 'OK');
+call t.check('...which sends the record back to draft', t.val(:D, $$select status from public.county_leaders where full_name='Muthomi Njuki'$$), 'draft');
+call t.check('resubmit', t.run(:ME, $$update public.county_leaders set status='pending' where full_name='Muthomi Njuki'$$), 'OK');
+call t.check('director verifies with a source', t.run(:D, $$update public.county_leaders set status='verified' where full_name='Muthomi Njuki'$$), 'OK');
+call t.check('verification date is recorded', t.val(:D, $$select (verified_on = current_date)::text from public.county_leaders where full_name='Muthomi Njuki'$$), 'true');
+call t.check('director publishes', t.run(:D, $$update public.county_leaders set status='published' where full_name='Muthomi Njuki'$$), 'OK');
+call t.check('public sees the leader', t.val(null, $$select string_agg(full_name, ',' order by full_name) from public.county_leaders where status='published'$$, true), 'Jane Doe,Muthomi Njuki');
+call t.check('public sees the confirmed party id', t.val(null, $$select (public_party_id is not null)::text from public.county_leaders where full_name='Muthomi Njuki'$$, true), 'true');
+call t.check('public cannot read the unconfirmed party column', t.run(null, $$select party_id from public.county_leaders$$, true), 'permission denied');
+call t.check('unpublished party is invisible to the public', t.val(null, $$select count(*)::text from public.political_parties$$, true), '0');
+call t.check('director verifies the party', t.run(:D, $$update public.political_parties set status='pending' where abbreviation='UDA'$$), 'OK');
+call t.check('party verified', t.run(:D, $$update public.political_parties set status='verified' where abbreviation='UDA'$$), 'OK');
+call t.check('party published', t.run(:D, $$update public.political_parties set status='published' where abbreviation='UDA'$$), 'OK');
+call t.check('public now sees the party', t.val(null, $$select abbreviation from public.political_parties$$, true), 'UDA');
+call t.check('changing the party hides it again until confirmed', t.run(:ME, $$update public.county_leaders set party_status='pending' where full_name='Muthomi Njuki'$$), 'OK');
+call t.check('leader returns to draft after the change', t.val(:D, $$select status from public.county_leaders where full_name='Muthomi Njuki'$$), 'draft');

@@ -23,7 +23,7 @@
         const v = initial[f.name] != null ? initial[f.name] : f.value != null ? f.value : '';
         const lab = '<label class="block text-xs font-bold uppercase text-gray-300 ' + (f.wide ? 'sm:col-span-2' : '') + '">' + esc(f.label) + (f.req ? ' *' : '');
         if (f.type === 'file') return lab + '<input type="file" name="' + f.name + '" accept="' + (f.pdf ? 'application/pdf' : 'image/jpeg,image/png,image/webp') + '" class="mt-1 w-full text-xs text-gray-300">' + (v ? '<span class="block text-[11px] text-gray-400 normal-case font-normal mt-1">Current file kept unless you choose a new one.</span>' : '') + (f.pdf ? '' : '<img data-prev="' + f.name + '" alt="" class="mt-2 max-h-32 rounded-lg ' + (v ? '' : 'hidden') + '" src="' + esc(v ? url(v) : '') + '">') + '</label>';
-        if (f.type === 'select') return lab + '<select name="' + f.name + '" class="' + inp + '">' + f.options.map((o) => '<option ' + (String(o) === String(v) ? 'selected' : '') + '>' + esc(o) + '</option>').join('') + '</select></label>';
+        if (f.type === 'select') return lab + '<select name="' + f.name + '" class="' + inp + '">' + f.options.map((o) => '<option value="' + esc(o) + '" ' + (String(o) === String(v) ? 'selected' : '') + '>' + esc((f.labels && f.labels[o]) || o) + '</option>').join('') + '</select></label>';
         if (f.type === 'textarea') return lab + '<textarea name="' + f.name + '" rows="3" class="' + inp + '">' + esc(v) + '</textarea></label>';
         if (f.type === 'checkbox') return '<label class="flex items-start gap-2 text-xs text-gray-200 sm:col-span-2"><input type="checkbox" name="' + f.name + '" ' + (v ? 'checked' : '') + ' class="mt-0.5"><span>' + esc(f.label) + '</span></label>';
         return lab + '<input name="' + f.name + '" type="' + (f.type || 'text') + '" value="' + esc(v) + '" ' + (f.req ? 'required' : '') + ' class="' + inp + '"></label>';
@@ -79,14 +79,14 @@
   async function render(main) {
     if (!can('content.manage') && !can('content.publish')) return (main.innerHTML = empty('You do not have permission to manage Know Your County.'));
     if (!S.counties.length) S.counties = await q(sb.from('counties').select('*').order('code'));
-    const tabs = [['dash', 'Dashboard'], ['county', 'Counties'], ['elect', 'Election statistics'], ['leaders', 'Meet our leaders'], ['impact', 'Community impact']];
+    const tabs = [['dash', 'Dashboard'], ['county', 'Counties'], ['elect', 'Election statistics'], ['leaders', 'Meet our leaders'], ['parties', 'Political parties'], ['impact', 'Community impact']];
     main.innerHTML = '<div class="max-w-6xl mx-auto space-y-4"><div class="flex flex-wrap gap-2">' + tabs.map((t) => '<button data-kt="' + t[0] + '" class="px-3 py-2 rounded-lg text-xs font-bold uppercase ' + (S.tab === t[0] ? 'bg-rbtOrange text-black' : 'bg-black/30 border border-rbtBorder text-gray-300') + '">' + t[1] + '</button>').join('') + '</div>'
-      + (S.tab !== 'dash' ? '<div class="flex items-center gap-2"><label class="text-xs font-bold uppercase text-gray-300" for="kc-sel">County</label><select id="kc-sel" class="bg-black/50 border border-rbtBorder rounded-lg p-2 text-sm text-white">' + S.counties.map((c) => '<option value="' + c.code + '" ' + (c.code === S.county ? 'selected' : '') + '>' + c.code + ' ' + esc(c.name) + '</option>').join('') + '</select></div>' : '')
+      + (!['dash', 'leaders', 'parties'].includes(S.tab) ? '<div class="flex items-center gap-2"><label class="text-xs font-bold uppercase text-gray-300" for="kc-sel">County</label><select id="kc-sel" class="bg-black/50 border border-rbtBorder rounded-lg p-2 text-sm text-white">' + S.counties.map((c) => '<option value="' + c.code + '" ' + (c.code === S.county ? 'selected' : '') + '>' + c.code + ' ' + esc(c.name) + '</option>').join('') + '</select></div>' : '')
       + '<div id="kc-body"></div></div>';
     $$('[data-kt]', main).forEach((b) => (b.onclick = () => { S.tab = b.dataset.kt; render(main); }));
     const sel = $('#kc-sel', main); if (sel) sel.onchange = () => { S.county = +sel.value; render(main); };
     const body = $('#kc-body', main);
-    await ({ dash, county, elect, leaders, impact }[S.tab])(body, main);
+    await ({ dash, county, elect, leaders, parties, impact }[S.tab])(body, main);
     $$('[data-st]', main).forEach((b) => (b.onclick = guard(async () => {
       const [t, id, st] = b.dataset.st.split('|'); const { error } = await sb.from(t).update({ status: st }).eq(pk(t), id); if (error) throw error;
       toast(st === 'published' ? 'Published. It is now on the public site.' : 'Status updated to ' + st + '.'); render(main);
@@ -213,23 +213,79 @@
     });
   }
 
+  // ---------- leadership directory: filters, office holders vs aspirants, party affiliation ----------
+  const OFFICES = ['Governor', 'Senator', 'Woman Representative', 'Member of Parliament', 'Member of County Assembly', 'Other'];
+  const LF = S.lf = { county: '13', office: '', party: '', type: '', status: '' };
+  const pname = (id) => { const p = (S.parties || []).find((x) => x.id === id); return p ? p.abbreviation : null; };
+  const sel = (id, label, opts, val) => '<label class="text-[11px] font-bold uppercase text-gray-400">' + label + '<select data-lf="' + id + '" class="mt-1 block bg-black/50 border border-rbtBorder rounded-lg p-2 text-xs text-white normal-case font-normal">' + opts.map((o) => '<option value="' + esc(o[0]) + '" ' + (String(o[0]) === String(val) ? 'selected' : '') + '>' + esc(o[1]) + '</option>').join('') + '</select></label>';
+
   async function leaders(body, main) {
-    const rows = await q(sb.from('county_leaders').select('*').eq('county_code', S.county).order('full_name'));
-    body.innerHTML = card('Leaders: ' + esc(cname(S.county)), '<p class="text-[11px] text-amber-200 bg-amber-500/10 border border-amber-500/30 rounded-lg p-2 mb-3">Civic information only. Do not present any leader as endorsed by a player, a team or the league. Show a photograph only with the person\'s permission.</p><div class="mb-3">' + btn('Add leader', 'id="kl-add"', 'primary') + '</div>'
-      + (rows.length ? '<div class="grid grid-cols-1 md:grid-cols-2 gap-3">' + rows.map((r) => '<div class="bg-black/30 border border-rbtBorder rounded-xl p-3 flex gap-3">' + (r.photo_path ? '<img src="' + esc(url(r.photo_path)) + '" class="w-16 h-16 rounded-lg object-cover" alt="">' : '') + '<div class="min-w-0"><b class="text-white text-sm">' + esc(r.full_name) + '</b> ' + chip(r.status) + '<p class="text-xs text-rbtGold">' + esc(r.position) + (r.constituency ? ' &middot; ' + esc(r.constituency) : '') + '</p>' + (r.photo_path && !r.photo_permission ? '<p class="text-[11px] text-amber-300">Photo hidden publicly: no permission recorded.</p>' : '') + meta(r) + actions('county_leaders', r, 'data-le="' + r.id + '"') + '</div></div>').join('') + '</div>' : empty('No leaders added for this county yet.')));
+    S.parties = await q(sb.from('political_parties').select('*').order('abbreviation'));
+    let qy = sb.from('county_leaders').select('*').order('county_code').order('office_level').order('full_name');
+    if (LF.county) qy = qy.eq('county_code', +LF.county);
+    if (LF.office) qy = qy.eq('office_level', LF.office);
+    if (LF.type) qy = qy.eq('leader_type', LF.type);
+    if (LF.status) qy = qy.eq('status', LF.status);
+    if (LF.party === 'none') qy = qy.is('party_id', null); else if (LF.party) qy = qy.eq('party_id', LF.party);
+    const rows = await q(qy);
+    body.innerHTML = card('Leadership directory', '<p class="text-[11px] text-amber-200 bg-amber-500/10 border border-amber-500/30 rounded-lg p-2 mb-3">Informational directory only. Never rank leaders or candidates and never imply endorsement by the league, its teams or players. Do not assign a party from a poster or rumour: record the confirming source. Keep office holders and 2027 aspirants as separate records.</p>'
+      + '<div class="flex flex-wrap gap-3 mb-3 items-end">'
+      + sel('county', 'County', [['', 'All counties'], ...S.counties.map((c) => [c.code, c.name])], LF.county)
+      + sel('office', 'Position', [['', 'All positions'], ...OFFICES.map((o) => [o, o])], LF.office)
+      + sel('party', 'Party', [['', 'All parties'], ['none', 'No party recorded'], ...S.parties.map((p) => [p.id, p.abbreviation])], LF.party)
+      + sel('type', 'Type', [['', 'Office holders and aspirants'], ['office_holder', 'Current office holders'], ['aspirant', 'Aspirants and candidates']], LF.type)
+      + sel('status', 'Verification', [['', 'Any status'], ['draft', 'Draft'], ['pending', 'Pending verification'], ['verified', 'Verified'], ['published', 'Published']], LF.status)
+      + btn('Add leader or aspirant', 'id="kl-add"', 'primary') + '</div>'
+      + (rows.length ? '<p class="text-[11px] text-gray-500 mb-2">' + rows.length + ' record(s)</p><div class="grid grid-cols-1 md:grid-cols-2 gap-3">' + rows.map((r) => '<div class="bg-black/30 border ' + (r.leader_type === 'aspirant' ? 'border-amber-500/40' : 'border-rbtBorder') + ' rounded-xl p-3 flex gap-3">' + (r.photo_path ? '<img src="' + esc(url(r.photo_path)) + '" class="w-16 h-16 rounded-lg object-cover" alt="">' : '')
+        + '<div class="min-w-0"><b class="text-white text-sm">' + esc(r.full_name) + '</b> ' + chip(r.status) + (r.leader_type === 'aspirant' ? ' <span class="text-[10px] font-bold uppercase text-amber-300">Aspirant ' + (r.election_year || '') + '</span>' : r.term_status === 'former' ? ' <span class="text-[10px] font-bold uppercase text-gray-400">Former</span>' : ' <span class="text-[10px] font-bold uppercase text-emerald-300">Current</span>')
+        + '<p class="text-xs text-rbtGold">' + esc(r.position) + ' &middot; ' + esc(cname(r.county_code)) + (r.constituency ? ' &middot; ' + esc(r.constituency) : '') + '</p>'
+        + '<p class="text-xs ' + (r.party_status === 'confirmed' ? 'text-emerald-300' : 'text-amber-300') + '">Party: ' + (r.party_status === 'confirmed' ? esc(pname(r.party_id) || '?') + ' (confirmed ' + esc(r.party_verified_at || '') + ')' : r.party_status === 'independent' ? 'Independent' : (r.party_id ? esc(pname(r.party_id)) + ' supplied, awaiting confirmation' : 'pending official confirmation')) + '</p>'
+        + (r.photo_path && !r.photo_permission ? '<p class="text-[11px] text-amber-300">Photo hidden publicly: no permission recorded.</p>' : '') + (!r.source_url && !r.document_path ? '<p class="text-[11px] text-amber-300">No source link or document yet: required before verifying.</p>' : '')
+        + meta(r) + actions('county_leaders', r, 'data-le="' + r.id + '"') + '</div></div>').join('') + '</div>' : empty('No records match these filters.')));
+    $$('[data-lf]', body).forEach((el) => (el.onchange = () => { LF[el.dataset.lf] = el.value; render(main); }));
     const edit = (r) => guard(async () => {
-      const init = { ...(r || {}), __save: async (v) => {
-        const row = { county_code: S.county, full_name: v.full_name, position: v.position, constituency: v.constituency || null, photo_path: v.photo_path, photo_permission: v.photo_permission, bio: v.bio || null, youth_contributions: v.youth_contributions || null, initiatives: v.initiatives || null, website_url: v.website_url || null, social_url: v.social_url || null, source: v.source, source_year: n(v.source_year), coverage: v.coverage };
+      const init = { ...(r || { leader_type: LF.type || 'office_holder', office_level: LF.office || 'Governor', term_status: 'current', party_status: 'pending', election_year: LF.type === 'aspirant' ? 2027 : '' }), party_id: r ? r.party_id : '', __save: async (v) => {
+        const pid = v.party_id && v.party_id !== '-' ? v.party_id : null;
+        const row = { county_code: r ? r.county_code : (+LF.county || S.county), full_name: v.full_name, position: v.position, office_level: v.office_level, leader_type: v.leader_type, term_status: v.term_status, election_year: v.leader_type === 'aspirant' ? n(v.election_year) : null,
+          constituency: v.constituency || null, ward: v.ward || null, party_id: pid, party_status: v.party_status, party_source: v.party_source || null, party_source_url: v.party_source_url || null, party_verified_at: v.party_verified_at || null, previous_parties: v.previous_parties || null,
+          photo_path: v.photo_path, photo_permission: v.photo_permission, bio: v.bio || null, responsibilities: v.responsibilities || null, public_statements: v.public_statements || null, youth_contributions: v.youth_contributions || null, initiatives: v.initiatives || null,
+          website_url: v.website_url || null, social_url: v.social_url || null, source_url: v.source_url || null, document_path: v.document_path, source: v.source, source_year: n(v.source_year), coverage: v.coverage };
         const res = r ? await sb.from('county_leaders').update(row).eq('id', r.id) : await sb.from('county_leaders').insert(row);
         if (res.error) throw res.error;
       } };
-      if (await form(r ? 'Edit leader' : 'Add leader', [
-        { name: 'full_name', label: 'Full name', req: true }, { name: 'position', label: 'Public position', req: true }, { name: 'constituency', label: 'Constituency (if applicable)' },
-        { name: 'photo_path', label: 'Photograph', type: 'file' }, { name: 'photo_permission', label: 'I have this person\'s permission to show their photograph publicly.', type: 'checkbox' },
-        { name: 'bio', label: 'Short biography', type: 'textarea', wide: true }, { name: 'youth_contributions', label: 'Contributions to youth and sports development', type: 'textarea', wide: true },
-        { name: 'initiatives', label: 'Supported youth initiatives', type: 'textarea', wide: true }, { name: 'website_url', label: 'Official website (https://)' }, { name: 'social_url', label: 'Verified social media (https://)' }, ...common()], init)) { toast('Saved as draft.'); render(main); }
+      const partyOpts = ['-', ...S.parties.map((p) => p.id)];
+      if (await form(r ? 'Edit ' + r.full_name : 'Add leader or aspirant', [
+        { name: 'full_name', label: 'Full name', req: true }, { name: 'position', label: 'Position (as shown publicly)', req: true },
+        { name: 'leader_type', label: 'Record type', type: 'select', options: ['office_holder', 'aspirant'], labels: { office_holder: 'Office holder', aspirant: 'Aspirant or candidate' } }, { name: 'office_level', label: 'Office', type: 'select', options: OFFICES },
+        { name: 'term_status', label: 'Current or former office holder', type: 'select', options: ['current', 'former'] }, { name: 'election_year', label: 'Election year (aspirants only, e.g. 2027)', type: 'number' },
+        { name: 'constituency', label: 'Constituency' }, { name: 'ward', label: 'Ward (MCAs)' },
+        { name: 'party_id', label: 'Political party (choose from the parties list; "-" = none)', type: 'select', options: partyOpts, labels: Object.fromEntries([['-', 'No party recorded'], ...S.parties.map((p) => [p.id, p.abbreviation + ' - ' + p.name])]), wide: true },
+        { name: 'party_status', label: 'Party affiliation status (confirmed needs a source and date)', type: 'select', options: ['pending', 'confirmed', 'independent'] }, { name: 'party_verified_at', label: 'Date affiliation was verified', type: 'date' },
+        { name: 'party_source', label: 'Source confirming the affiliation', wide: true }, { name: 'party_source_url', label: 'Affiliation source link (https://)', wide: true },
+        { name: 'previous_parties', label: 'Previous parties (historical only)', wide: true },
+        { name: 'photo_path', label: 'Photograph / campaign poster image', type: 'file' }, { name: 'photo_permission', label: 'I have this person\'s permission to show this image publicly.', type: 'checkbox' },
+        { name: 'bio', label: 'Biography', type: 'textarea', wide: true }, { name: 'responsibilities', label: 'Public responsibilities', type: 'textarea', wide: true },
+        { name: 'public_statements', label: 'Public statements and documented initiatives (with sources)', type: 'textarea', wide: true }, { name: 'youth_contributions', label: 'Contributions to youth and sports development', type: 'textarea', wide: true },
+        { name: 'initiatives', label: 'Supported youth initiatives', type: 'textarea', wide: true }, { name: 'website_url', label: 'Official website (https://)' }, { name: 'social_url', label: 'Verified public profile (https://)' },
+        { name: 'source_url', label: 'Source link: IEBC, Parliament, county or party (https://). Required to verify', wide: true }, { name: 'document_path', label: 'Or an official document (PDF)', type: 'file', pdf: true, wide: true }, ...common()], init)) { toast('Saved as draft.'); render(main); }
     });
     $('#kl-add', body).onclick = edit(null); $$('[data-le]', body).forEach((b) => (b.onclick = edit(rows.find((x) => x.id === b.dataset.le))));
+  }
+
+  async function parties(body, main) {
+    const rows = await q(sb.from('political_parties').select('*').order('abbreviation'));
+    S.parties = rows;
+    body.innerHTML = card('Political parties', '<p class="text-[11px] text-gray-500 mb-3">Add each party once, with its logo. Leaders pick a party from this list. A party appears publicly only when published and when a leader\'s affiliation is confirmed.</p><div class="mb-3">' + btn('Add party', 'id="kp-add"', 'primary') + '</div>'
+      + (rows.length ? '<div class="grid grid-cols-1 md:grid-cols-2 gap-3">' + rows.map((r) => '<div class="bg-black/30 border border-rbtBorder rounded-xl p-3 flex gap-3">' + (r.logo_path ? '<img src="' + esc(url(r.logo_path)) + '" class="w-14 h-14 object-contain bg-white/5 rounded-lg" alt="">' : '<div class="w-14 h-14 rounded-lg bg-black/50 flex items-center justify-center text-xs font-bold text-gray-500">' + esc(r.abbreviation) + '</div>') + '<div class="min-w-0"><b class="text-white text-sm">' + esc(r.abbreviation) + '</b> ' + chip(r.status) + '<p class="text-xs text-gray-300">' + esc(r.name) + '</p>' + meta(r) + actions('political_parties', r, 'data-pe="' + r.id + '"') + '</div></div>').join('') + '</div>' : empty('No parties yet.')));
+    const edit = (r) => guard(async () => {
+      const init = { ...(r || {}), __save: async (v) => {
+        const row = { name: v.name, abbreviation: v.abbreviation, logo_path: v.logo_path, website_url: v.website_url || null, source: v.source, source_year: n(v.source_year), coverage: v.coverage };
+        const res = r ? await sb.from('political_parties').update(row).eq('id', r.id) : await sb.from('political_parties').insert(row);
+        if (res.error) throw res.error;
+      } };
+      if (await form(r ? 'Edit party' : 'Add party', [{ name: 'name', label: 'Full party name', req: true, wide: true }, { name: 'abbreviation', label: 'Abbreviation', req: true }, { name: 'website_url', label: 'Official website (https://)' }, { name: 'logo_path', label: 'Party logo', type: 'file', wide: true }, ...common().map((f) => (f.name === 'coverage' ? { ...f, value: 'National' } : f))], init)) { toast('Saved as draft.'); render(main); }
+    });
+    $('#kp-add', body).onclick = edit(null); $$('[data-pe]', body).forEach((b) => (b.onclick = edit(rows.find((x) => x.id === b.dataset.pe))));
   }
 
   async function impact(body, main) {
