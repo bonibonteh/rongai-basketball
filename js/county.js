@@ -69,7 +69,7 @@
       + '<p class="mt-1">' + partyLine(r) + '</p>' + (r.previous_parties ? '<p class="text-[11px] text-gray-500 mt-1">Previously (historical): ' + esc(r.previous_parties) + '</p>' : '')
       + (r.bio ? '<p class="text-sm text-gray-300 mt-2">' + esc(r.bio) + '</p>' : '') + (r.responsibilities ? '<p class="text-xs text-gray-400 mt-2"><b class="text-gray-200">Public responsibilities:</b> ' + esc(r.responsibilities) + '</p>' : '')
       + (r.public_statements ? '<p class="text-xs text-gray-400 mt-1"><b class="text-gray-200">Public statements and initiatives:</b> ' + esc(r.public_statements) + '</p>' : '') + (r.youth_contributions ? '<p class="text-xs text-gray-400 mt-1"><b class="text-gray-200">Youth and sport:</b> ' + esc(r.youth_contributions) + '</p>' : '') + (r.initiatives ? '<p class="text-xs text-gray-400 mt-1"><b class="text-gray-200">Initiatives:</b> ' + esc(r.initiatives) + '</p>' : '')
-      + '<p class="mt-2">' + link(r.website_url, 'Official website') + link(r.social_url, 'Public profile') + link(r.source_url, 'Source') + link(r.party_source_url, 'Party source') + '</p><p class="text-[10px] text-gray-500">Source: ' + esc(r.source) + (r.verified_on ? ' &middot; Verified ' + esc(r.verified_on) : '') + (r.updated_at ? ' &middot; Updated ' + esc(String(r.updated_at).slice(0, 10)) : '') + '</p></div></article>';
+      + '<p class="mt-2">' + link(r.website_url, 'Official website') + link(r.social_url, 'Public profile') + link(r.source_url, 'Source') + link(r.party_source_url, 'Party source') + '</p></div></article>';
   }
   function leaders(rows) {
     if (!rows.length) return head('Meet our leaders') + empty('No leader profiles have been published for this county yet.');
