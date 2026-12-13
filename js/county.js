@@ -63,7 +63,7 @@
   }
   function leaderCard(r, asp) {
     const link = (u, l) => (u ? '<a class="text-[11px] text-rbtGold underline mr-3" target="_blank" rel="noopener noreferrer" href="' + esc(u) + '">' + l + '</a>' : '');
-    return '<article class="kyc-in bg-rbtCard border ' + (asp ? 'border-amber-500/30' : 'border-rbtBorder') + ' rounded-xl overflow-hidden flex flex-col sm:flex-row">' + (r.public_photo_path ? '<img src="' + esc(media(r.public_photo_path)) + '" alt="' + esc(r.full_name) + '" loading="lazy" class="w-full sm:w-36 h-44 sm:h-auto object-cover object-top">' : '')
+    return '<article class="kyc-in bg-rbtCard border ' + (asp ? 'border-amber-500/30' : 'border-rbtBorder') + ' rounded-xl overflow-hidden flex flex-col sm:flex-row">' + (r.public_photo_path ? '<img src="' + esc(media(r.public_photo_path)) + '" alt="' + esc(r.full_name) + '" loading="lazy" class="w-full ' + (asp ? 'sm:w-64 h-72' : 'sm:w-36 h-44') + ' sm:h-auto object-cover object-top">' : '')
       + '<div class="p-4 min-w-0"><span class="text-[10px] font-bold uppercase ' + (asp ? 'text-amber-300' : r.term_status === 'former' ? 'text-gray-400' : 'text-emerald-300') + '">' + (asp ? 'Aspirant for ' + (r.election_year || '') + ' &middot; not an office holder' : r.term_status === 'former' ? 'Former office holder' : 'Current office holder') + '</span>'
       + '<h5 class="font-heading font-bold text-white text-lg">' + esc(r.full_name) + '</h5><p class="text-xs text-rbtGold font-bold uppercase">' + esc(r.position) + (r.constituency ? ' &middot; ' + esc(r.constituency) : '') + (r.ward ? ' &middot; ' + esc(r.ward) + ' ward' : '') + '</p>'
       + '<p class="mt-1">' + partyLine(r) + '</p>' + (r.previous_parties ? '<p class="text-[11px] text-gray-500 mt-1">Previously (historical): ' + esc(r.previous_parties) + '</p>' : '')
@@ -81,7 +81,7 @@
       + (local.length ? '<h5 class="text-xs font-bold uppercase text-gray-300 mt-6 mb-2">Constituency and ward representatives</h5>' + grid(local) : '')
       + (other.length ? '<h5 class="text-xs font-bold uppercase text-gray-300 mt-6 mb-2">Other public office holders</h5>' + grid(other) : '')
       + (former.length ? '<h5 class="text-xs font-bold uppercase text-gray-300 mt-6 mb-2">Former office holders</h5>' + grid(former) : '')
-      + (asp.length ? '<div class="mt-8 border border-amber-500/30 bg-amber-500/5 rounded-2xl p-4"><h5 class="font-heading font-black text-lg uppercase text-white">2027 aspirants and candidates</h5><p class="text-xs text-gray-300 mb-3">These people have stated an intention to seek office, shown with a traceable source. They do not hold the office, candidacy is not confirmed until cleared by the IEBC, and the order is alphabetical, never a ranking. The league does not endorse any aspirant, candidate or party.</p>' + grid(asp, true) + '</div>' : '');
+      + (asp.length ? '<div class="mt-8 border border-amber-500/30 bg-amber-500/5 rounded-2xl p-4"><h5 class="font-heading font-black text-lg uppercase text-white">2027 aspirants and candidates</h5><div class="mb-3"></div>' + grid(asp, true) + '</div>' : '');
   }
   function impact(rows) {
     if (!rows.length) return head('Community impact') + empty('No community projects have been published for this county yet.');
