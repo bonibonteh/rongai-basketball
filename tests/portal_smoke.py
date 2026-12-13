@@ -59,7 +59,11 @@ try:
   # login ok
   pg.goto('http://localhost:8765/portal.html'); pg.wait_for_selector('#si-email'); pg.fill('#si-email','d@x.test'); pg.fill('#si-pw','correct-pass'); pg.click('#b-signin'); pg.wait_for_timeout(1200)
   txt=pg.inner_text('body'); ok('director signs in and sees personalised welcome','Welcome back, Brian' in txt)
-  ok('director sees Official Access and League Controls','Official Access' in txt and 'League Controls' in txt)
+  navtxt=pg.evaluate("document.querySelector('.rbn').textContent"); ok('director sees Official Access and League Controls','Official Access' in navtxt and 'League Controls' in navtxt)
+  groups=pg.evaluate("[...document.querySelectorAll('.rbn .rbn-trigger span:nth-child(2)')].map(e=>e.textContent)")
+  ok('admin menu is grouped (Matches, Teams & Players, Content, My Work, Admin)', all(g in groups for g in ['Matches','Teams & Players','Content','My Work','Admin']))
+  pg.click('.rbn-trigger >> text=Content'); pg.wait_for_timeout(250); pg.click('.rbn-item[data-go=county]'); pg.wait_for_timeout(500)
+  ok('grouped item opens its page and marks the group active', 'county' in pg.url and pg.evaluate("!!document.querySelector('.rbn-group.has-active .rbn-item.is-active[data-go=county]')"))
   for m in ['courtside','fixtures','teams','reports','announcements','tasks','officials','controls','profile','dashboard']:
    pg.evaluate("location.hash='%s'"%m); pg.wait_for_timeout(450)
   ok('every module renders with no script errors', not errs)
@@ -67,7 +71,7 @@ try:
   # persistence: reload with a fresh page sharing storage, watch for sign-in flash
   pg.add_init_script("window.__flash=false;new MutationObserver(()=>{if(document.getElementById('si-email'))window.__flash=true}).observe(document,{childList:true,subtree:true});")
   pg.reload(); pg.wait_for_timeout(1200)
-  ok('refresh keeps the session', 'Welcome back' in pg.inner_text('body') or 'Dashboard' in pg.inner_text('body'))
+  ok('refresh keeps the session', 'Welcome back' in pg.inner_text('body') or 'Dashboard' in pg.evaluate("(document.querySelector('.rbn')||document.body).textContent"))
   ok('sign-in page never flashes during restore', pg.evaluate('window.__flash')==False)
   # sign out
   pg.evaluate("RBT.P.signOut()"); pg.wait_for_timeout(400); ok('sign out returns to sign-in and clears session', pg.query_selector('#si-email') is not None and pg.evaluate("localStorage.getItem('rbt-auth')") is None)

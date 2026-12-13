@@ -349,6 +349,7 @@
     } catch (e) { /* badges are a convenience */ }
     S.badges = b;
     $$('[data-badge]').forEach((el) => { const n = b[el.dataset.badge] || 0; el.textContent = n; el.classList.toggle('hidden', !n); });
+    $$('.rbn .rbn-group').forEach((g) => { const d = g.querySelector('[data-group-dot]'); if (d) d.classList.toggle('hidden', ![...g.querySelectorAll('[data-badge]')].some((el) => !el.classList.contains('hidden'))); });
   }
   P.refreshBadges = refreshBadges;
 
@@ -370,6 +371,56 @@
       { id: 'controls', label: 'League Controls', icon: 'sliders-horizontal', show: can('audit.read') || can('matches.correct'), badge: 'controls' },
       { id: 'profile', label: 'Profile', icon: 'user-round', show: true }
     ].filter((n) => n.show);
+  }
+
+  // Admin menu groups (same pattern as the public site). Items stay in navItems(); a group is hidden when none of its items is allowed.
+  const NAV_GROUPS = [
+    { id: 'dashboard' },
+    { label: 'Matches', icon: 'activity', items: ['courtside', 'fixtures', 'standings'] },
+    { label: 'Teams & Players', icon: 'users', items: ['teams', 'ballers'] },
+    { label: 'Content', icon: 'megaphone', items: ['merch', 'county', 'announcements'] },
+    { label: 'My Work', icon: 'list-checks', items: ['tasks', 'reports'] },
+    { label: 'Admin', icon: 'shield-check', items: ['officials', 'controls', 'profile'] }
+  ];
+  function navGroups() {
+    const all = navItems(), by = Object.fromEntries(all.map((n) => [n.id, n])), used = new Set();
+    const out = NAV_GROUPS.map((g) => {
+      if (g.id) { used.add(g.id); return by[g.id] ? { direct: by[g.id] } : null; }
+      const items = g.items.map((id) => { used.add(id); return by[id]; }).filter(Boolean);
+      return items.length ? { label: g.label, icon: g.icon, items } : null;
+    }).filter(Boolean);
+    const rest = all.filter((n) => !used.has(n.id)); // anything new that is not grouped yet still shows up
+    if (rest.length) out.push({ label: 'More', icon: 'ellipsis', items: rest });
+    return out;
+  }
+  const badgeSpan = (n) => (n.badge ? `<span data-badge="${n.badge}" class="hidden bg-rbtOrange text-black rounded-full px-1.5 text-[10px] ml-1">0</span>` : '');
+  function navHtml() {
+    const link = (n, cls) => `<button type="button" data-go="${n.id}" class="${cls}"><i data-lucide="${n.icon}" class="w-4 h-4"></i><span>${esc(n.label)}</span>${badgeSpan(n)}</button>`;
+    const list = navGroups().map((g) => g.direct ? `<li>${link(g.direct, 'rbn-link')}</li>` : `<li class="rbn-group"><button type="button" class="rbn-link rbn-trigger" aria-haspopup="true" aria-expanded="false"><i data-lucide="${g.icon}" class="w-4 h-4"></i><span>${esc(g.label)}</span><span data-group-dot class="hidden w-2 h-2 rounded-full bg-rbtOrange"></span><i data-lucide="chevron-down" class="rbn-chev w-3.5 h-3.5"></i></button><ul class="rbn-drop" role="menu" aria-label="${esc(g.label)}">${g.items.map((n) => `<li role="none">${link(n, 'rbn-item').replace('<button ', '<button role="menuitem" ')}</li>`).join('')}</ul></li>`).join('');
+    return `<nav aria-label="Workspace" class="rbn bg-black/60 border-b border-rbtBorder gut"><div class="rbn-bar"><ul class="rbn-list">${list}</ul><button type="button" class="rbn-burger" aria-expanded="false" aria-label="Open menu"><i data-lucide="menu" class="rbn-ic-open w-5 h-5"></i><i data-lucide="x" class="rbn-ic-close w-5 h-5"></i><span>Menu</span></button></div></nav>`;
+  }
+  function wireNav() {
+    const nav = $('.rbn'); if (!nav) return;
+    const burger = nav.querySelector('.rbn-burger'), groups = [...nav.querySelectorAll('.rbn-group')];
+    const wide = () => window.matchMedia('(min-width: 1024px)').matches;
+    const setOpen = (g, on) => { g.classList.toggle('open', on); g.querySelector('.rbn-trigger').setAttribute('aria-expanded', String(on)); };
+    const closeGroups = (except) => groups.forEach((g) => { if (g !== except) setOpen(g, false); });
+    const closeAll = () => { closeGroups(); nav.classList.remove('is-open'); burger.setAttribute('aria-expanded', 'false'); burger.setAttribute('aria-label', 'Open menu'); };
+    burger.addEventListener('click', () => { const o = !nav.classList.contains('is-open'); nav.classList.toggle('is-open', o); burger.setAttribute('aria-expanded', String(o)); burger.setAttribute('aria-label', o ? 'Close menu' : 'Open menu'); if (!o) closeGroups(); });
+    groups.forEach((g) => {
+      const t = g.querySelector('.rbn-trigger');
+      t.addEventListener('click', () => { const o = !g.classList.contains('open'); closeGroups(g); setOpen(g, o); });
+      g.addEventListener('keydown', (e) => {
+        const items = [...g.querySelectorAll('.rbn-item')], i = items.indexOf(document.activeElement);
+        if (e.key === 'ArrowDown') { e.preventDefault(); (items[i + 1] || items[0]).focus(); }
+        if (e.key === 'ArrowUp' && i > -1) { e.preventDefault(); (items[i - 1] || items[items.length - 1]).focus(); }
+        if (e.key === 'Escape') { setOpen(g, false); t.focus(); }
+      });
+      if (window.matchMedia('(hover: hover)').matches) { g.addEventListener('mouseenter', () => { if (wide()) { closeGroups(g); setOpen(g, true); } }); g.addEventListener('mouseleave', () => { if (wide()) setOpen(g, false); }); }
+    });
+    nav.addEventListener('click', (e) => { if (e.target.closest('[data-go]')) closeAll(); });
+    document.addEventListener('click', (e) => { if (!nav.contains(e.target)) closeAll(); });
+    window.addEventListener('resize', () => { if (wide()) closeAll(); });
   }
   function avatarHtml(size) {
     const px = size || 36;
@@ -398,12 +449,11 @@
           </div>
         </div>
       </header>
-      <nav aria-label="Workspace" class="bg-black/60 border-b border-rbtBorder gut py-1.5 flex items-center gap-1 shrink-0 overflow-x-auto text-xs">
-        ${navItems().map((n) => `<button data-go="${n.id}" class="nav-btn shrink-0 px-3 py-2 rounded font-heading font-bold uppercase transition flex items-center gap-1.5 text-gray-400 hover:text-white"><i data-lucide="${n.icon}" class="w-3.5 h-3.5"></i>${esc(n.label)}${n.badge ? `<span data-badge="${n.badge}" class="hidden bg-rbtOrange text-black rounded-full px-1.5 text-[10px]">0</span>` : ''}</button>`).join('')}
-      </nav>
+      ${navHtml()}
       <div id="note" class="${note ? '' : 'hidden'} gut py-2 text-xs text-emerald-200 bg-emerald-500/10 border-b border-emerald-500/20">${esc(note || '')}</div>
       <main id="main" class="gut flex-1 overflow-y-auto py-4 md:py-6" tabindex="-1"></main></div>`;
     $$('[data-go]').forEach((b) => b.addEventListener('click', () => { $('#menu').classList.add('hidden'); location.hash = '#' + b.dataset.go; }));
+    wireNav();
     $('#b-menu').onclick = () => { const m = $('#menu'); m.classList.toggle('hidden'); $('#b-menu').setAttribute('aria-expanded', String(!m.classList.contains('hidden'))); };
     $('#b-signout').onclick = signOut;
     setConn(S.conn); icons();
@@ -414,7 +464,8 @@
     if (!S.profile) return;
     if (!navItems().some((n) => n.id === id)) id = 'dashboard';
     S.module = id;
-    $$('.nav-btn').forEach((b) => { const on = b.dataset.go === id; b.classList.toggle('bg-rbtOrange', on); b.classList.toggle('text-black', on); b.classList.toggle('text-gray-400', !on); });
+    $$('.rbn [data-go]').forEach((b) => { const on = b.dataset.go === id; b.classList.toggle('is-active', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+    $$('.rbn .rbn-group').forEach((g) => g.classList.toggle('has-active', !!g.querySelector('.is-active')));
     refreshBadges();
     await refreshModule();
   }
